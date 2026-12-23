@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Blocks commits that contain something that looks like a key, or a book file.
+set -euo pipefail
+if git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^|/)\.env|\.(key|pem|pdf|epub)$|(^|/)page-[0-9]{4}\.jpg$'; then
+  echo "commit stopped: the files above must not enter the repository" >&2; exit 1
+fi
+# The key itself, if it is stored on this machine. Compared without printing it.
+added="$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+' || true)"
+key="$(secret-tool lookup service pdf2epub account ember 2>/dev/null || true)"
+if [[ -n "$key" && "$added" == *"$key"* ]]; then echo "commit stopped: the API key was found" >&2; exit 1; fi
+if grep -qE '\b(sk-|LLM\|)[A-Za-z0-9_|-]{32,}|Bearer [A-Za-z0-9._|-]{24,}' <<< "$added"; then
+  echo "commit stopped: some text looks like a key" >&2; exit 1
+fi

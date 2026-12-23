@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="{{TOKEN}}">
+<link rel="icon" href="data:,">
+<title>pdf2epub</title>
+<script src="/static/i18n.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/server-en.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<p class="opened-as-file">Bu sayfa dosyadan açılınca çalışmaz. Terminalde proje klasöründe <code>.venv/bin/pdf2epub-web</code> komutunu çalıştırın; site <a href="http://127.0.0.1:8765/">http://127.0.0.1:8765</a> adresinde açılır.</p>
+<div class="page">
+  <header class="site-header">
+    <div class="header-controls">
+      <div class="seg" role="group" aria-label="Dil" data-i18n-attr="aria-label">
+        <button type="button" id="lang-tr" data-lang-value="tr" aria-pressed="true">TR</button>
+        <button type="button" id="lang-en" data-lang-value="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="seg" role="group" aria-label="Tema" data-i18n-attr="aria-label">
+        <button type="button" id="theme-light" data-theme-value="light" aria-pressed="true" aria-label="Açık tema" title="Açık tema" data-i18n-attr="aria-label title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg></button>
+        <button type="button" id="theme-dark" data-theme-value="dark" aria-pressed="false" aria-label="Koyu tema" title="Koyu tema" data-i18n-attr="aria-label title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
+      </div>
+    </div>
+    <h1>pdf2epub</h1>
+    <p class="tagline" data-i18n>Taranmış kitap PDF'lerini EPUB'a dönüştürür.</p>
+    <p class="status-line">
+      <span id="key-status">API anahtarı kayıtlı değil</span>
+      <span class="status-sep" aria-hidden="true">·</span>
+      <span id="ollama-status">Ollama hazır değil</span>
+    </p>
+    <p id="state-error" class="error" role="alert" hidden></p>
+  </header>
+
+  <main>
+    <div id="running-other" class="running-other" hidden>
+      <span id="running-other-text" class="running-other-text"></span>
+      <button type="button" id="running-other-open" class="button small" data-i18n>Aç</button>
+    </div>
+    <div id="key-details" class="panel key-panel">
+      <div id="key-saved-row" class="key-row" hidden>
+        <span class="key-saved-text" data-i18n>API anahtarı kayıtlı</span>
+        <button type="button" id="key-change-button" class="button small" data-i18n>Değiştir</button>
+      </div>
+      <div id="key-form">
+        <p class="hint" data-i18n>Anahtar bu bilgisayarın sistem anahtarlığında saklanır, sayfada bir daha gösterilmez.</p>
+        <div class="field">
+          <label for="api-key" data-i18n>API anahtarı</label>
+          <input type="password" id="api-key" name="api-key" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="button-row">
+          <button type="button" id="key-save" class="button primary" data-i18n>Kaydet</button>
+          <button type="button" id="key-delete" class="button" hidden data-i18n>Sil</button>
+        </div>
+        <p id="key-message" class="message" role="status" hidden></p>
+        <p id="key-error" class="error" role="alert" hidden></p>
+      </div>
+    </div>
+
+    <section class="panel" id="step-upload" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" class="step-heading">
+        <button type="button" class="step-toggle" id="upload-toggle" aria-expanded="true" aria-controls="step-upload-body">
+          <span class="step-title-text" data-i18n>1. PDF seç</span>
+          <span class="step-summary" id="upload-summary" hidden>Henüz dosya seçilmedi</span>
+        </button>
+      </h2>
+      <div class="panel-body step-body" id="step-upload-body">
+        <div id="drop-area" class="drop-area" tabindex="0" role="button" aria-label="PDF seç" data-i18n-attr="aria-label">
+          <p class="drop-title" data-i18n>PDF dosyasını buraya bırakın</p>
+          <p class="drop-hint" data-i18n>veya bilgisayarınızdan seçin</p>
+          <label class="button" for="pdf-file" data-i18n>Dosya seç</label>
+          <input type="file" id="pdf-file" name="pdf-file" accept="application/pdf,.pdf">
+        </div>
+        <progress id="upload-progress" class="upload-progress" max="100" value="0" aria-label="Yükleme ilerlemesi" data-i18n-attr="aria-label" hidden></progress>
+        <p id="upload-info" class="message" hidden></p>
+        <div id="upload-ready" class="button-row" role="status" hidden>
+          <span id="upload-ready-text"></span>
+          <button type="button" id="upload-ready-button" class="button small" data-i18n>Aç</button>
+        </div>
+        <p id="upload-error" class="error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <section class="panel previous-panel" id="step-previous" aria-labelledby="previous-heading">
+      <details id="previous-details" class="previous-details" open>
+        <summary id="previous-heading"><span data-i18n>Önceki kitaplar</span> (<span id="previous-count">0</span>)</summary>
+        <div class="panel-body previous-body">
+          <ul id="jobs-list" class="jobs-list"></ul>
+          <p id="jobs-empty" class="hint" hidden data-i18n>Henüz kitap yok.</p>
+          <p id="jobs-error" class="error" role="alert" hidden></p>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel" id="step-settings" aria-labelledby="settings-heading" hidden>
+      <h2 id="settings-heading" class="step-heading">
+        <button type="button" class="step-toggle" id="settings-toggle" aria-expanded="false" aria-controls="step-settings-body">
+          <span class="step-title-text" data-i18n>2. Ayarlar</span>
+          <span class="step-summary" id="settings-summary" hidden>GLM-OCR + Ember · Türkçe</span>
+        </button>
+      </h2>
+      <div class="panel-body step-body" id="step-settings-body" hidden>
+        <fieldset class="mode-cards">
+          <legend data-i18n>Mod</legend>
+          <label class="card">
+            <input type="radio" name="mode" value="both" checked>
+            <span class="card-text">
+              <strong data-i18n>GLM-OCR + Ember</strong> <span class="badge" data-i18n>önerilen</span>
+              <span class="card-note" data-i18n>Sayfa görüntüleri Meta'ya gönderilir.</span>
+            </span>
+          </label>
+          <label class="card">
+            <input type="radio" name="mode" value="ember">
+            <span class="card-text">
+              <strong data-i18n>Yalnız Ember</strong>
+              <span class="card-note" data-i18n>Sayfa görüntüleri Meta'ya gönderilir.</span>
+            </span>
+          </label>
+          <label class="card">
+            <input type="radio" name="mode" value="local">
+            <span class="card-text">
+              <strong data-i18n>Yalnız GLM-OCR</strong>
+              <span class="card-note" data-i18n>Hiçbir sayfa bilgisayardan çıkmaz, Türkçede daha çok hata yapar</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="field">
+          <label for="lang" data-i18n>Dil</label>
+          <select id="lang" name="lang">
+            <option value="tr" data-i18n>Türkçe</option>
+            <option value="en" data-i18n>İngilizce</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="title" data-i18n>Başlık</label>
+          <input type="text" id="title" name="title" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="author" data-i18n>Yazar</label>
+          <input type="text" id="author" name="author" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="epub-name" data-i18n>EPUB dosya adı</label>
+          <div class="suffix-row">
+            <input type="text" id="epub-name" name="epub-name" autocomplete="off">
+            <span class="suffix" aria-hidden="true">.epub</span>
+          </div>
+        </div>
+
+        <details class="advanced" id="advanced-details">
+          <summary data-i18n>Gelişmiş</summary>
+          <div class="advanced-body">
+            <div class="field">
+              <label for="pages" data-i18n>Sayfalar</label>
+              <input type="text" id="pages" name="pages" placeholder="1-10,15" autocomplete="off" spellcheck="false">
+              <p class="hint" data-i18n>boş = hepsi</p>
+            </div>
+          </div>
+        </details>
+
+        <div class="estimate-box" aria-live="polite">
+          <h3 data-i18n>Tahmin</h3>
+          <p id="estimate-loading" class="hint">Hesaplanıyor…</p>
+          <p id="estimate-pages-info" class="estimate-main" hidden></p>
+          <p id="estimate-summary" class="estimate-main" hidden></p>
+          <p id="estimate-fresh" class="hint" hidden></p>
+          <dl class="stat-list" id="estimate-list" hidden>
+            <div><dt data-i18n>Tahmini maliyet</dt><dd id="estimate-cost">—</dd></div>
+            <div><dt data-i18n>Süre</dt><dd id="estimate-seconds">—</dd></div>
+            <div><dt data-i18n>Input token</dt><dd id="estimate-input">—</dd></div>
+            <div><dt data-i18n>Output token</dt><dd id="estimate-output">—</dd></div>
+            <div><dt data-i18n>Cache okuma token</dt><dd id="estimate-cache">—</dd></div>
+          </dl>
+          <p id="estimate-cached" class="hint" hidden>0 / 0 sayfa daha önce işlendi, onlar için ödeme yok.</p>
+          <p id="estimate-error" class="error" role="alert" hidden></p>
+        </div>
+
+        <div class="field limit-field" id="max-cost-field">
+          <label for="max-cost" data-i18n>Harcama sınırı ($)</label>
+          <input type="number" id="max-cost" name="max-cost" min="0" step="0.01" inputmode="decimal" placeholder="Sınır yok" data-i18n-attr="placeholder" aria-describedby="max-cost-hint">
+          <p class="hint" id="max-cost-hint" data-i18n>Tahminin 3 katı önerilir. Sınıra ulaşılırsa iş durur, biten sayfalar kalır. Durdurup devam ettiğiniz işte önceki harcama da sayılır. Boş bırakırsanız sınır olmaz.</p>
+        </div>
+
+        <p id="ollama-warning" class="warning" hidden></p>
+        <p id="start-warning" class="warning" hidden><span id="start-warning-text"></span> <button type="button" id="start-key-button" class="link-button" data-i18n>API anahtarı kaydet</button></p>
+        <p id="settings-error" class="error" role="alert" hidden></p>
+
+        <div class="button-row">
+          <button type="button" id="start-button" class="button primary" data-i18n>Dönüştür</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="step-progress" aria-labelledby="progress-heading" hidden>
+      <h2 id="progress-heading" class="step-heading">
+        <button type="button" class="step-toggle" id="progress-toggle" aria-expanded="false" aria-controls="step-progress-body">
+          <span class="step-title-text" data-i18n>3. İlerleme</span>
+          <span class="step-summary" id="progress-summary" hidden>Henüz başlamadı</span>
+        </button>
+      </h2>
+      <div class="panel-body step-body" id="step-progress-body" hidden>
+        <progress id="progress-bar" class="run-progress" max="100" value="0" aria-label="Dönüştürme ilerlemesi" data-i18n-attr="aria-label"></progress>
+        <p class="run-line"><span id="progress-text">0 / 0 sayfa</span> · <span><span data-i18n>Durum:</span> <span id="progress-status">çalışıyor</span></span></p>
+        <div id="cost-meter" class="cost-meter" hidden>
+          <p class="cost-line"><span><span data-i18n>Maliyet</span> <strong id="cost-now"></strong></span> <span id="cost-limit"></span></p>
+          <div id="cost-track" class="cost-track" role="meter" aria-label="Maliyet" data-i18n-attr="aria-label" aria-valuemin="0"><div id="cost-fill" class="cost-fill"></div><div id="cost-mark" class="cost-mark"></div><div id="cost-projected-mark" class="cost-mark projected"></div></div>
+          <ul class="cost-legend">
+            <li id="cost-estimate-item"><span class="cost-key" aria-hidden="true"></span><span id="cost-estimate"></span></li>
+            <li id="cost-projected-item"><span class="cost-key projected" aria-hidden="true"></span><span id="cost-projected"></span></li>
+          </ul>
+          <p id="cost-note" class="cost-note" role="status" hidden></p>
+        </div>
+        <dl class="stat-list">
+          <div><dt data-i18n>Geçen süre</dt><dd id="elapsed-time">0 sn</dd></div>
+          <div><dt data-i18n>Tahmini kalan süre</dt><dd id="remaining-time">—</dd></div>
+          <div><dt data-i18n>Input token</dt><dd id="token-input">0</dd></div>
+          <div><dt data-i18n>Output token</dt><dd id="token-output">0</dd></div>
+          <div><dt data-i18n>Cache okuma token</dt><dd id="token-cache">0</dd></div>
+          <div><dt data-i18n>Maliyet</dt><dd id="running-cost">$0.00</dd></div>
+        </dl>
+        <p id="progress-error" class="error" role="alert" hidden></p>
+        <p id="resume-text" class="hint" hidden data-i18n>Biten sayfalar kayıtlı, yalnızca kalanlar işlenir.</p>
+        <div class="button-row">
+          <button type="button" id="resume-button" class="button primary" hidden>Devam et</button>
+          <button type="button" id="cancel-button" class="button" data-i18n>Durdur</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="step-result" aria-labelledby="result-heading" hidden>
+      <h2 id="result-heading" class="step-heading step-heading-action">
+        <button type="button" class="step-toggle" id="result-toggle" aria-expanded="false" aria-controls="step-result-body">
+          <span class="step-title-text" data-i18n>4. Sonuç</span>
+          <span class="step-summary" id="result-summary" hidden>EPUB hazır</span>
+        </button>
+        <a id="download-link-header" class="button small" href="#" download hidden data-i18n>EPUB'ı indir</a>
+      </h2>
+      <div class="panel-body step-body" id="step-result-body" hidden>
+        <p id="result-kept" class="warning" hidden data-i18n>Yeni çalıştırma tamamlanmadı; önceki sonuç gösteriliyor.</p>
+        <dl class="stat-list">
+          <div><dt data-i18n>Sayfa sayısı</dt><dd id="result-pages">—</dd></div>
+          <div><dt data-i18n>Baştan okunan</dt><dd id="result-rechecked">—</dd></div>
+          <div><dt data-i18n>Kontrol edilen kelime</dt><dd id="result-words">—</dd></div>
+          <div><dt data-i18n>Şüpheli sayfalar</dt><dd id="result-doubtful">—</dd></div>
+          <div><dt data-i18n>Dönüştürme maliyeti</dt><dd id="result-cost">—</dd></div>
+          <div id="result-total-cost-row"><dt data-i18n>Kitap toplamı (denetim dahil)</dt><dd id="result-total-cost">—</dd></div>
+        </dl>
+        <div class="button-row">
+          <a id="download-link" class="button primary" href="#" download hidden data-i18n>EPUB'ı indir</a>
+          <button type="button" id="review-open-button" class="button" data-i18n>Denetle</button>
+        </div>
+        <details id="report-details" class="report">
+          <summary data-i18n>Raporu aç</summary>
+          <div id="report-text" class="report-text"></div>
+          <p id="report-error" class="error" role="alert" hidden></p>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel" id="step-review" aria-labelledby="review-heading" hidden>
+      <h2 id="review-heading" class="step-heading">
+        <button type="button" class="step-toggle" id="review-toggle" aria-expanded="false" aria-controls="step-review-body">
+          <span class="step-title-text" data-i18n>5. Denetim</span>
+          <span class="step-summary" id="review-summary" hidden>Henüz denetlenmedi</span>
+        </button>
+      </h2>
+      <div class="panel-body step-body" id="step-review-body" hidden>
+        <div id="review-form-summary" class="review-form-summary" hidden>
+          <span id="review-form-summary-text" class="review-form-summary-text"></span>
+          <button type="button" id="review-again-button" class="button small" data-i18n>Yeniden denetle</button>
+        </div>
+
+        <div id="review-form">
+          <fieldset class="mode-cards">
+            <legend data-i18n>Denetleyen</legend>
+            <label class="card">
+              <input type="radio" name="review-mode" value="ember" checked>
+              <span class="card-text"><strong data-i18n>Ember</strong></span>
+            </label>
+            <label class="card">
+              <input type="radio" name="review-mode" value="other">
+              <span class="card-text"><strong data-i18n>Başka yapay zeka (yakında)</strong></span>
+            </label>
+          </fieldset>
+
+          <div id="review-ember-panel">
+            <fieldset class="option-row">
+              <legend data-i18n>Kapsam</legend>
+              <label class="radio-option"><input type="radio" name="sample" value="0" checked> <span data-i18n>Bütün sayfalar</span></label>
+              <label class="radio-option"><input type="radio" name="sample" value="20"> <span data-i18n>Rastgele 20 sayfa</span></label>
+              <label class="radio-option"><input type="radio" name="sample" value="10"> <span data-i18n>Rastgele 10 sayfa</span></label>
+            </fieldset>
+
+            <div class="estimate-box" aria-live="polite">
+              <h3 data-i18n>Tahmin</h3>
+              <p id="review-estimate-loading" class="hint">Hesaplanıyor…</p>
+              <p id="review-estimate-pages-info" class="estimate-main" hidden></p>
+              <p id="review-estimate-summary" class="estimate-main" hidden></p>
+              <p id="review-estimate-fresh" class="hint" hidden></p>
+              <dl class="stat-list" id="review-estimate-list" hidden>
+                <div><dt data-i18n>Tahmini maliyet</dt><dd id="review-estimate-cost">—</dd></div>
+                <div><dt data-i18n>Süre</dt><dd id="review-estimate-seconds">—</dd></div>
+                <div><dt data-i18n>Input token</dt><dd id="review-estimate-input">—</dd></div>
+                <div><dt data-i18n>Output token</dt><dd id="review-estimate-output">—</dd></div>
+                <div><dt data-i18n>Cache okuma token</dt><dd id="review-estimate-cache">—</dd></div>
+              </dl>
+              <p id="review-estimate-cached" class="hint" hidden>0 / 0 sayfa daha önce işlendi, onlar için ödeme yok.</p>
+              <p id="review-estimate-error" class="error" role="alert" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="review-max-cost" data-i18n>Harcama sınırı ($)</label>
+              <input type="number" id="review-max-cost" name="review-max-cost" min="0" step="0.01" inputmode="decimal" placeholder="Sınır yok" data-i18n-attr="placeholder" aria-describedby="review-max-cost-hint">
+              <p class="hint" id="review-max-cost-hint" data-i18n>Tahminin 3 katı önerilir. Sınıra ulaşılırsa iş durur, biten sayfalar kalır. Durdurup devam ettiğiniz işte önceki harcama da sayılır. Boş bırakırsanız sınır olmaz.</p>
+            </div>
+
+            <div id="review-upload-warning" hidden>
+              <p class="warning" data-i18n>Bu kitap yerel modda oluşturuldu. Denetim, sayfa görüntülerini Meta'ya gönderir.</p>
+              <label class="check-option" for="confirm-upload"><input type="checkbox" id="confirm-upload" name="confirm-upload" autocomplete="off"> <span data-i18n>Sayfaların Meta'ya gönderilmesini onaylıyorum</span></label>
+            </div>
+
+            <p id="review-error" class="error" role="alert" hidden></p>
+
+            <div class="button-row">
+              <button type="button" id="review-start-button" class="button primary" data-i18n>Denetimi başlat</button>
+            </div>
+            <p id="review-key-warning" class="warning" hidden><span id="review-key-warning-text" data-i18n>Denetim için API anahtarı gerekli. Önce anahtarınızı kaydedin.</span> <button type="button" id="review-key-button" class="link-button" data-i18n>API anahtarı kaydet</button></p>
+          </div>
+
+          <div id="review-other-panel" hidden>
+            <p class="hint" data-i18n>Bu seçenek yakında kullanılabilecek. Şimdilik istemi kopyalayıp başka bir yapay zekaya verebilirsiniz.</p>
+            <div class="field">
+              <label for="other-api-key" data-i18n>API anahtarı</label>
+              <input type="password" id="other-api-key" name="other-api-key" autocomplete="off" spellcheck="false" disabled>
+            </div>
+            <div class="button-row">
+              <button type="button" id="other-save-button" class="button" disabled data-i18n>Kaydet</button>
+            </div>
+            <div class="field">
+              <label for="review-prompt" data-i18n>Komut istemi</label>
+              <textarea id="review-prompt" name="review-prompt" rows="8" readonly></textarea>
+            </div>
+            <div class="button-row">
+              <button type="button" id="copy-prompt-button" class="button" data-i18n>Kopyala</button>
+            </div>
+            <p id="copy-message" class="message" role="status" hidden></p>
+            <p id="prompt-error" class="error" role="alert" hidden></p>
+          </div>
+        </div>
+
+        <div id="review-progress-section" hidden>
+          <h3 data-i18n>Denetim ilerlemesi</h3>
+          <progress id="review-progress-bar" class="run-progress" max="100" value="0" aria-label="Denetim ilerlemesi" data-i18n-attr="aria-label"></progress>
+          <p class="run-line"><span id="review-progress-text">0 / 0 sayfa</span> · <span><span data-i18n>Durum:</span> <span id="review-progress-status">çalışıyor</span></span></p>
+          <div id="review-cost-meter" class="cost-meter" hidden>
+            <p class="cost-line"><span><span data-i18n>Maliyet</span> <strong id="review-cost-now"></strong></span> <span id="review-cost-limit"></span></p>
+            <div id="review-cost-track" class="cost-track" role="meter" aria-label="Maliyet" data-i18n-attr="aria-label" aria-valuemin="0"><div id="review-cost-fill" class="cost-fill"></div><div id="review-cost-mark" class="cost-mark"></div><div id="review-cost-projected-mark" class="cost-mark projected"></div></div>
+            <ul class="cost-legend">
+              <li id="review-cost-estimate-item"><span class="cost-key" aria-hidden="true"></span><span id="review-cost-estimate"></span></li>
+              <li id="review-cost-projected-item"><span class="cost-key projected" aria-hidden="true"></span><span id="review-cost-projected"></span></li>
+            </ul>
+            <p id="review-cost-note" class="cost-note" role="status" hidden></p>
+          </div>
+          <dl class="stat-list">
+            <div><dt data-i18n>Geçen süre</dt><dd id="review-elapsed-time">0 sn</dd></div>
+            <div><dt data-i18n>Tahmini kalan süre</dt><dd id="review-remaining-time">—</dd></div>
+            <div><dt data-i18n>Input token</dt><dd id="review-token-input">0</dd></div>
+            <div><dt data-i18n>Output token</dt><dd id="review-token-output">0</dd></div>
+            <div><dt data-i18n>Cache okuma token</dt><dd id="review-token-cache">0</dd></div>
+            <div><dt data-i18n>Maliyet</dt><dd id="review-running-cost">$0.00</dd></div>
+          </dl>
+          <p id="review-progress-error" class="error" role="alert" hidden></p>
+          <p id="review-resume-text" class="hint" hidden data-i18n>Biten sayfalar kayıtlı, yalnızca kalanlar işlenir.</p>
+          <div class="button-row">
+            <button type="button" id="review-resume-button" class="button primary" hidden>Devam et</button>
+            <button type="button" id="review-cancel-button" class="button" data-i18n>Durdur</button>
+          </div>
+        </div>
+
+        <div id="review-result" hidden>
+          <h3 data-i18n>Denetim sonucu</h3>
+          <p id="review-result-kept" class="warning" hidden data-i18n>Yeni çalıştırma tamamlanmadı; önceki sonuç gösteriliyor.</p>
+          <div class="tiles">
+            <div class="tile"><span class="tile-label" data-i18n>Denetlenen sayfa</span><span class="tile-value" id="review-checked">—</span></div>
+            <div class="tile"><span class="tile-label" data-i18n>Hatasız sayfa</span><span class="tile-value" id="review-clean">—</span></div>
+            <div class="tile"><span class="tile-label" data-i18n>Başarı oranı (sayfa)</span><span class="tile-value" id="review-page-rate">—</span></div>
+            <div class="tile"><span class="tile-label" data-i18n>Kelime doğruluğu</span><span class="tile-value" id="review-word-rate">—</span></div>
+            <div class="tile"><span class="tile-label" data-i18n>Olası hata</span><span class="tile-value" id="review-possible-errors">—</span></div>
+          </div>
+          <p id="review-marks" class="hint" hidden>0 nokta/şapka farkı daha bulundu; bunlar oranlara katılmaz, listenin sonundadır.</p>
+          <p id="review-failed-pages" class="message" hidden><span data-i18n>Denetlenemeyen sayfalar:</span> <span id="review-failed"></span></p>
+
+          <div id="correction-section" class="correction-section">
+            <div class="correction-head">
+              <h4 data-i18n>Düzeltme listesi</h4>
+              <p class="hint correction-cost-note" data-i18n>Düzeltmek ve EPUB'ı güncellemek masrafsızdır; Ember'a yeni istek gitmez.</p>
+            </div>
+            <div id="correction-list">
+              <p class="hint" data-i18n>Görüntüde ne basılı olduğuna bakın. Ember'ın bulgularının yaklaşık yarısı yanlış olabilir.</p>
+              <p id="correction-counter" class="correction-counter" aria-live="polite">0 / 0 bakıldı</p>
+              <p class="hint correction-keys" data-i18n>Klavye: karttayken D düzeltir, G geçer; metin kutusunda Enter düzeltir.</p>
+              <p id="correction-error" class="error" role="alert" hidden></p>
+              <div id="correction-cards" class="correction-cards"></div>
+              <details id="correction-weak-details" class="correction-marks" hidden>
+                <summary id="correction-weak-summary">Muhtemelen yanlış öneriler (0)</summary>
+                <p class="hint" data-i18n>EPUB'daki kelime sözlükte var, Ember'ın önerdiği yok. Bakmadan geçebilirsiniz.</p>
+                <div id="correction-weak-cards" class="correction-cards"></div>
+              </details>
+              <details id="correction-marks-details" class="correction-marks">
+                <summary id="correction-marks-summary">Nokta ve şapka farkları (0)</summary>
+                <div id="correction-marks-cards" class="correction-cards"></div>
+              </details>
+            </div>
+          </div>
+
+          <details id="findings-details" class="findings-details">
+            <summary data-i18n>Tablo olarak göster</summary>
+            <div class="table-wrap">
+              <table>
+                <caption data-i18n>Denetim bulguları</caption>
+                <thead>
+                  <tr><th scope="col" data-i18n>PDF sayfası</th><th scope="col" data-i18n>EPUB'daki</th><th scope="col" data-i18n>Ember'ın önerisi</th><th scope="col" data-i18n>Tür</th></tr>
+                </thead>
+                <tbody id="findings-body"></tbody>
+              </table>
+            </div>
+          </details>
+          <p class="hint" data-i18n>Denetleyen de bir yapay zeka; bulguları sayfa görüntüsüyle karşılaştırın.</p>
+          <details id="review-report-details" class="report">
+            <summary data-i18n>Raporu aç</summary>
+            <div id="review-report-text" class="report-text"></div>
+            <p id="review-report-error" class="error" role="alert" hidden></p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="step-replace" aria-labelledby="replace-heading" hidden>
+      <h2 id="replace-heading" class="step-heading">
+        <button type="button" class="step-toggle" id="replace-toggle" aria-expanded="false" aria-controls="step-replace-body">
+          <span class="step-title-text" data-i18n>Bul ve değiştir</span>
+          <span class="step-summary" id="replace-summary" hidden></span>
+        </button>
+      </h2>
+      <div class="panel-body step-body" id="step-replace-body" hidden>
+        <p class="hint" data-i18n>Kod ile yapılır, masrafsızdır; Ember'a istek gitmez. EPUB, siz "EPUB'ı güncelle" deyince değişir.</p>
+        <p id="replace-error" class="error" role="alert" hidden></p>
+
+        <h3 data-i18n>İsim ekleri</h3>
+        <p class="hint" data-i18n>Aynı ismin aynı eki farklı yazılmış. Fotoğrafta basılı olana bakıp doğrusunu seçin; çok geçen yazım seçili gelir.</p>
+        <div class="button-row replace-all-row" id="replace-all-row" hidden>
+          <button type="button" id="replace-all-button" class="button primary"></button>
+        </div>
+        <div id="replace-suggestions"></div>
+
+        <h3 data-i18n>Metin bul</h3>
+        <div class="field">
+          <label for="replace-find" data-i18n>Bul</label>
+          <input type="text" id="replace-find" name="replace-find" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="replace-new" data-i18n>Yeni metin</label>
+          <input type="text" id="replace-new" name="replace-new" autocomplete="off" spellcheck="false">
+        </div>
+        <p class="hint" data-i18n>Büyük/küçük harfe duyarlıdır ve yalnızca tam kelimeleri bulur.</p>
+        <div class="button-row">
+          <button type="button" id="replace-search-button" class="button" data-i18n>Ara</button>
+          <button type="button" id="replace-manual-button" class="button primary" disabled data-i18n>Hepsini değiştir</button>
+        </div>
+        <div id="replace-preview" class="replace-preview" hidden>
+          <p id="replace-preview-text" class="replace-preview-text"></p>
+          <div id="replace-preview-places"></div>
+        </div>
+
+        <div id="replace-rules-section" hidden>
+          <h3 data-i18n>Yapılan değiştirmeler</h3>
+          <div id="replace-rules"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="outdated-bar" class="outdated-bar" aria-live="polite" hidden>
+    <span id="outdated-text" class="outdated-text"></span>
+    <span id="unapplied-text" class="outdated-unapplied" hidden></span>
+    <button type="button" id="rebuild-button" class="button primary small">EPUB'ı güncelle</button>
+    <a id="outdated-download-link" class="button small" href="#" download hidden data-i18n>EPUB'ı indir</a>
+    <span id="rebuild-error" class="error outdated-error" role="alert" hidden></span>
+  </div>
+
+  <noscript><p class="error" data-i18n>Bu sayfa için JavaScript gerekli.</p></noscript>
+</div>
+</body>
+</html>
