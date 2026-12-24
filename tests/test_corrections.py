@@ -9,6 +9,7 @@ from pdf2epub import corrections
 from pdf2epub.config import Config
 from pdf2epub.models import Block, PageText
 from pdf2epub.pipeline import PageResult, book_dir, rebuild_book, write_json
+from pdf2epub.review import epub_pages
 
 
 def page(number, *texts, kind="text"):
@@ -340,6 +341,23 @@ def test_rebuild_applies_corrections_without_any_engine(tmp_path, monkeypatch):
     assert "doğru bir ve doğru iki" in text
     assert "yanlis" not in text
     assert not (folder / "report-local.md").exists()
+
+
+def test_rebuild_keeps_a_part_number_saved_as_a_blank_page(tmp_path):
+    pdf = tmp_path / "kitap.pdf"
+    pdf.write_bytes(b"%PDF-fake")
+    config = Config("tr", dpi=50)
+    work = tmp_path / "work"
+    folder = _write_finals(work, pdf, config, {1: "Önceki bölümün son cümlesi.", 3: "Yeni kısmın ilk cümlesi."})
+    part = PageText(2, "ember", [Block("heading", "I", 1)], kind="blank")
+    write_json(folder / "final-both" / "0002.json", PageResult(part).to_dict())
+    write_json(folder / "final-both" / "0004.json", PageResult(PageText(4, "ember", [], kind="blank")).to_dict())
+    out = tmp_path / "out.epub"
+    rebuild_book(pdf, out, config, "Kitap", work_root=work)
+    with zipfile.ZipFile(out) as archive:
+        assert ">I</a>" in archive.read("OEBPS/nav.xhtml").decode("utf-8")
+    shown, _, _ = epub_pages(folder, "both", "tr", None, [], None)
+    assert [p.page for p in shown if p.blocks] == [1, 2, 3]
 
 
 def test_rebuild_missing_finals_raises_and_keeps_old_epub(tmp_path):

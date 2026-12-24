@@ -75,8 +75,11 @@ class PageResult:
 
     @classmethod
     def from_dict(cls, d: dict) -> PageResult:
+        reading = PageText.from_dict(d["reading"])
+        if reading.kind == "blank" and is_part_number(reading):  # saved by an older version
+            reading.kind = "text"
         return cls(
-            PageText.from_dict(d["reading"]),
+            reading,
             [Issue(**i) for i in d["issues"]],
             d["arbiter_rounds"],
             d["words_checked"],
@@ -261,8 +264,6 @@ class PageReader:
         done = self._final_path(page)
         if (saved := read_json(done)) is not None:
             result = PageResult.from_dict(saved)
-            if result.reading.kind == "blank" and is_part_number(result.reading):  # saved by an older version
-                result.reading.kind = "text"
             self._partial_path(page).unlink(missing_ok=True)
             if result.reading.kind in ("cover", "image"):  # its picture goes into the book
                 try:
